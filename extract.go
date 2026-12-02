@@ -10,9 +10,15 @@ import (
 )
 
 func ExtractQueryPlan(b []byte) (*sppb.ResultSetStats, *sppb.StructType, error) {
-	j, err := protoyaml.YAMLToJSON(b)
-	if err != nil {
-		return nil, nil, err
+	// An exponent such as 1e+21 is a JSON number, but the YAML bridge can
+	// interpret it as a string. Preserve the original tokens for JSON input.
+	j := b
+	if !json.Valid(b) {
+		var err error
+		j, err = protoyaml.YAMLToJSON(b)
+		if err != nil {
+			return nil, nil, err
+		}
 	}
 
 	// protojson emits either JSON names (queryPlan, planNodes) or the original
