@@ -8,6 +8,7 @@ import (
 	"github.com/goccy/go-yaml"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/structpb"
 
 	"github.com/apstndb/protoyaml"
 )
@@ -176,6 +177,35 @@ func TestExtractQueryPlan_FieldNameSpellings(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestExtractQueryPlanJSONQueryStatNumbers(t *testing.T) {
+	stats := &sppb.ResultSetStats{
+		QueryPlan: &sppb.QueryPlan{},
+		QueryStats: &structpb.Struct{Fields: map[string]*structpb.Value{
+			"large":  structpb.NewNumberValue(1e21),
+			"small":  structpb.NewNumberValue(5e-324),
+			"quoted": structpb.NewStringValue("1e+21"),
+		}},
+	}
+	for name, message := range map[string]proto.Message{
+		"result set stats": stats,
+		"result set":       &sppb.ResultSet{Stats: stats},
+	} {
+		t.Run(name, func(t *testing.T) {
+			input, err := protojson.Marshal(message)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, _, err := ExtractQueryPlan(input)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !proto.Equal(got, stats) {
+				t.Errorf("imported %s as %v, want %v", input, got, stats)
+			}
+		})
 	}
 }
 
