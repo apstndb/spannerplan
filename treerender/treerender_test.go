@@ -5,6 +5,7 @@ import (
 	"testing"
 	"unicode/utf8"
 
+	"github.com/apstndb/go-tabwrap"
 	"github.com/google/go-cmp/cmp"
 )
 
@@ -359,6 +360,37 @@ func TestRenderTreeWithOptions_TabsPreserveNonWhitespace(t *testing.T) {
 			}
 			if gotText := strings.Map(dropWrappingSpace, got[0].NodeText); gotText != tc.want {
 				t.Fatalf("non-whitespace NodeText = %q, want %q (raw %q)", gotText, tc.want, got[0].NodeText)
+			}
+		})
+	}
+}
+
+func TestWrappedNodeLines(t *testing.T) {
+	for _, tc := range []struct {
+		name, text string
+		budget     int
+		want       string
+	}{
+		{"overwide flag", "\U0001f1ef\U0001f1f5!", 1, "\U0001f1ef\U0001f1f5\n!"},
+		{"tab spans lines", "ab\tX", 3, "ab\n X"},
+		{"natural breaks", "a\r\nb\rc\n", 3, "a\nb\nc\n"},
+		{"styled", "\x1b[31mabcd\x1b[0m", 2, "\x1b[31mab\x1b[0m\n\x1b[31mcd\x1b[0m"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := &Node{Text: "r", Children: []*Node{{Text: tc.text}}}
+			rows, err := RenderTreeWithOptions(root, DefaultStyle(),
+				func(n *Node) string { return n.Text },
+				func(n *Node) []*Node { return n.Children },
+				RenderOptions[Node]{
+					WrapWidth:     3 + tc.budget, // "+- " occupies three columns.
+					WrapCondition: &tabwrap.Condition{ControlSequences: true, TrimTrailingSpace: true},
+				})
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := Row{TreePart: "+- " + strings.Repeat("\n   ", strings.Count(tc.want, "\n")), NodeText: tc.want}
+			if diff := cmp.Diff(want, rows[1]); diff != "" {
+				t.Errorf("wrapped row (-want +got):\n%s", diff)
 			}
 		})
 	}
