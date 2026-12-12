@@ -4,7 +4,6 @@ package treerender
 import (
 	"fmt"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/apstndb/go-tabwrap"
 )
@@ -76,6 +75,7 @@ type RenderOptions[T any] struct {
 	// It is required when [ContinuationIndentAnchor] is selected and [WrapWidth] is positive.
 	GetContinuationAnchor func(*T) string
 	// WrapWidth sets the maximum total rendered line width. A non-positive value disables wrapping.
+	// Wrapped rows use LF for all line breaks and keep overwide graphemes whole.
 	WrapWidth int
 	// WrapCondition controls display-width calculation and truncation for wrapped text.
 	WrapCondition *tabwrap.Condition
@@ -325,9 +325,16 @@ func wrapRowLines(
 
 	firstBudget := max(1, wrapWidth-wrapCondition.StringWidth(firstPrefix)-anchorWidth)
 	continuationBudget := max(1, wrapWidth-wrapCondition.StringWidth(continuationPrefix)-anchorWidth)
-	nodeLines = wrapChunks(text, firstBudget, continuationBudget, wrapCondition)
-	if len(nodeLines) == 0 {
-		nodeLines = []string{""}
+	// Expand tabs relative to the logical line before wrapping. Otherwise
+	// WrapLines would move a whole tab to the next line instead of splitting
+	// its spaces across the two budgets.
+	if strings.Contains(text, "\t") {
+		text = wrapCondition.ExpandTab(text)
+	}
+	lines := wrapCondition.WrapLines(text, firstBudget, continuationBudget)
+	nodeLines = make([]string, len(lines))
+	for i, line := range lines {
+		nodeLines[i] = line.Text
 	}
 	nodeLines[0] = anchor + nodeLines[0]
 
@@ -354,11 +361,8 @@ func hangingIndentPadding(anchorWidth int, hasChildren bool, childGuide string, 
 	guide := childGuide
 	guideWidth := wrapCondition.StringWidth(guide)
 	if guideWidth > anchorWidth {
-		guide = wrapCondition.Truncate(guide, anchorWidth, "")
-		if guide == "" {
-			return strings.Repeat(" ", anchorWidth)
-		}
-		guideWidth = wrapCondition.StringWidth(guide)
+		fitted := wrapCondition.TruncateInfo(guide, anchorWidth, "")
+		guide, guideWidth = fitted.Text, fitted.Width
 	}
 	return guide + strings.Repeat(" ", max(0, anchorWidth-guideWidth))
 }
@@ -370,44 +374,6 @@ func validateContinuationIndent(continuationIndent ContinuationIndent) error {
 	default:
 		return fmt.Errorf("invalid ContinuationIndent: %d", continuationIndent)
 	}
-}
-
-func wrapChunks(text string, firstBudget, continuationBudget int, wrapCondition *tabwrap.Condition) []string {
-	rawLines := strings.Split(text, "\n")
-	lines := make([]string, 0, len(rawLines))
-	budget := firstBudget
-	for _, rawLine := range rawLines {
-		if rawLine == "" {
-			lines = append(lines, "")
-			budget = continuationBudget
-			continue
-		}
-		// Truncate expands tabs before cutting, so its result is not a byte
-		// prefix of a source line that still contains tabs. Expand first and
-		// slice that expanded line. Tab stops stay relative to the start of
-		// this logical line, and every non-tab character remains in order.
-		if strings.Contains(rawLine, "\t") {
-			rawLine = wrapCondition.ExpandTab(rawLine)
-		}
-		for rawLine != "" {
-			rawChunk := wrapCondition.Truncate(rawLine, budget, "")
-			if rawChunk == "" {
-				_, size := utf8.DecodeRuneInString(rawLine)
-				if size <= 0 {
-					size = 1
-				}
-				rawChunk = rawLine[:size]
-			}
-			chunk := rawChunk
-			if wrapCondition.TrimTrailingSpace {
-				chunk = strings.TrimRight(chunk, " \t")
-			}
-			lines = append(lines, chunk)
-			rawLine = rawLine[len(rawChunk):]
-			budget = continuationBudget
-		}
-	}
-	return lines
 }
 
 func prefixLinesFromAncestor(ancestorPrefix, text string, isLast, isRoot bool, sw styleWidths) []string {
