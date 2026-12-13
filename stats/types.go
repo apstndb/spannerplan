@@ -52,4 +52,6 @@ type ExecutionStats struct {
 	ScannedRows                    ExecutionStatsValue   `json:"scanned_rows"`
 	ExecutionSummary               ExecutionStatsSummary `json:"execution_summary"`
 	NumberOfBatches                ExecutionStatsValue   `json:"Number of Batches"`
+	SeekCount                      ExecutionStatsValue   `json:"Seek Count"`
+	HashJoinExtraBuildPasses       ExecutionStatsValue   `json:"HashJoin Extra Build Passes"`
 }
