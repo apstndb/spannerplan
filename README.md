@@ -67,6 +67,25 @@ ignored.
 
 Golden fixtures live under `plantree/testdata/signature/`.
 
+### Compare counters
+
+The [counter comparison example](./examples/compare) checks structural
+signatures first, then compares `scanned_rows` and `Seek Count` by child path.
+A scan can read 512 rows in both runs while its seek count drops from
+`1153` to `641`. Use one or more `--counter` flags to replace the default
+selection.
+
+```sh
+go run ./examples/compare --counter 'Seek Count' before.json after.json
+```
+
+The example keeps missing counts distinct from zero. Node IDs are local to each
+capture. Comparison stops when signatures differ or the plans share nodes
+differently. The example uses predicates and descendants to tell siblings with
+the same label apart. It skips branches that remain ambiguous.
+A shared node shows the same counters on each path, so summing them would
+double-count its work.
+
 ## Browser and WASM embedding
 
 For browser-facing renderers, use `github.com/apstndb/spannerplan/plantree/reference`
