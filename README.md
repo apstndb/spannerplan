@@ -24,6 +24,14 @@ and the local unpublished diagnostics viewer.
 - [`stats`](./stats): Execution statistics types and extraction helpers.
 - [`treerender`](./treerender): Generic ASCII tree renderer with wrapping support.
 
+## Structured trees
+
+For a web UI, call `plantree.ProcessPlanTree` to walk visible operator
+occurrences and inspect their predicates and execution stats. Each visible edge
+produces its own child occurrence even when two edges point to the same plan
+node. Call `plantree.ProcessPlan` when you need rows with tree connectors and
+wrapping.
+
 ## Structural signatures
 
 `plantree.StructuralSignature` produces a versioned canonical string suitable for
@@ -48,7 +56,6 @@ cross-version or cross-language interchange contract. New metadata emitted by
 Spanner intentionally changes the alpha signature rather than being silently
 ignored.
 
-This API is not the PlanTreeNode / ProcessPlanTree surface tracked in issue #30.
 Golden fixtures live under `plantree/testdata/signature/`.
 
 ## Browser and WASM embedding
