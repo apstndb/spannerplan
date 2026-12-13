@@ -75,11 +75,32 @@ func TestCanaryTargetsAreDerivedFromObservedRows(t *testing.T) {
 		t.Fatal(err)
 	}
 	targets := m.CanaryTargets()
-	if len(targets) != 3 {
-		t.Fatalf("CanaryTargets() count = %d, want 3", len(targets))
+	if len(targets) != 4 {
+		t.Fatalf("CanaryTargets() count = %d, want 4", len(targets))
 	}
-	if got := targets[0].ExpectRequire["github.com/apstndb/spannerplan"]; got != "v0.2.0" {
-		t.Fatalf("first target spannerplan require = %q, want v0.2.0", got)
+	// Each public ref must carry the exact module versions from its observed
+	// row. Informational main and local snapshots stay out of the live check.
+	var i int
+	for _, row := range m.Observed {
+		if !row.Canary {
+			continue
+		}
+		if i == len(targets) {
+			t.Fatalf("missing canary for %s", row.Consumer)
+		}
+		target := targets[i]
+		if target.Repo != row.Repo || target.Ref != row.ConsumerRef || target.Path != row.Path || len(target.ExpectRequire) != len(row.Requires) {
+			t.Fatalf("canary %d = %+v, want row %+v", i, target, row)
+		}
+		for _, req := range row.Requires {
+			if got := target.ExpectRequire[req.Module]; got != req.Version {
+				t.Errorf("canary %s requires %s %q, want %q", row.Consumer, req.Module, got, req.Version)
+			}
+		}
+		i++
+	}
+	if i != len(targets) {
+		t.Errorf("unexpected extra canaries: %+v", targets[i:])
 	}
 }
 

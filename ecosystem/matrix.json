@@ -1,6 +1,6 @@
 {
-  "as_of": "2026-07-18",
-  "disclaimer": "Rows record observed pins and declared module floors only. A go.mod require is not a compatibility or validation claim unless an entry explicitly says so.",
+  "as_of": "2026-12-14",
+  "disclaimer": "Rows record observed pins and declared module floors. They do not establish compatibility. The local TUI row retains the July 18 snapshot.",
   "roles": [
     {
       "id": "spannerplan",
@@ -17,7 +17,7 @@
     {
       "id": "spannerplanviz",
       "repo": "https://github.com/apstndb/spannerplanviz",
-      "language": "Go",
+      "language": "Go 1.25.0 at v0.11.0",
       "role": "Diagram source renderer (Mermaid, DOT via the `dot` package, and D2) plus native Graphviz rasterization for CLI use."
     },
     {
@@ -25,6 +25,12 @@
       "repo": "https://github.com/apstndb/rendertree-web",
       "language": "Go/WASM + TypeScript",
       "role": "Lightweight public renderer/playground (GitHub Pages). Thin composition over the libraries; bundle size and safe rendering of untrusted plans are first-class requirements."
+    },
+    {
+      "id": "execspansql",
+      "repo": "https://github.com/apstndb/execspansql",
+      "language": "Go",
+      "role": "SQL client that can save query plans separately from result rows with `--plan-output`."
     },
     {
       "id": "spanner-plan-viewer",
@@ -40,13 +46,13 @@
     }
   ],
   "spannerplan_versions": {
-    "latest_non_prerelease": "v0.2.1",
-    "latest_prerelease": "v0.3.0-alpha.2"
+    "latest_non_prerelease": "v0.3.4",
+    "latest_prerelease": "v0.3.0-alpha.3"
   },
   "observed": [
     {
       "consumer": "spannerplanviz",
-      "consumer_ref": "v0.10.2",
+      "consumer_ref": "v0.11.0",
       "kind": "go_module_require",
       "canary": true,
       "repo": "apstndb/spannerplanviz",
@@ -54,14 +60,14 @@
       "requires": [
         {
           "module": "github.com/apstndb/spannerplan",
-          "version": "v0.2.0"
+          "version": "v0.3.0"
         }
       ],
-      "notes": "Latest published release is v0.10.2. Declared module floor is spannerplan v0.2.0; this is not a claim that v0.10.2 was validated against spannerplan v0.2.1."
+      "notes": "Published release. Declared Go version 1.25.0."
     },
     {
       "consumer": "rendertree-web",
-      "consumer_ref": "2f260a07666b589422fafac870a050e177c02b33",
+      "consumer_ref": "1b0d85f13f2d7de1f8e97f1917d2431ac1efa7b0",
       "kind": "go_module_require",
       "canary": true,
       "repo": "apstndb/rendertree-web",
@@ -69,18 +75,18 @@
       "requires": [
         {
           "module": "github.com/apstndb/spannerplan",
-          "version": "v0.2.1"
+          "version": "v0.3.0"
         },
         {
           "module": "github.com/apstndb/spannerplanviz",
-          "version": "v0.10.2"
+          "version": "v0.11.0"
         }
       ],
-      "notes": "Rolling main tip observed on 2026-07-18; no release tag used."
+      "notes": "Observed main commit. Declared Go version 1.25.0."
     },
     {
       "consumer": "spanner-mycli",
-      "consumer_ref": "v0.33.0",
+      "consumer_ref": "v0.35.0",
       "kind": "go_module_require",
       "canary": true,
       "repo": "apstndb/spanner-mycli",
@@ -88,31 +94,50 @@
       "requires": [
         {
           "module": "github.com/apstndb/spannerplan",
-          "version": "v0.2.0"
+          "version": "v0.3.0"
         }
       ],
-      "notes": "Latest published release pin. main@b43f857b194751e2631073bab45ff2026e86e30c currently requires spannerplan v0.2.1; that tip is recorded separately below and is not treated as the release canary pin."
+      "notes": "Published release. Declared Go version 1.26.8."
     },
     {
       "consumer": "spanner-mycli",
-      "consumer_ref": "b43f857b194751e2631073bab45ff2026e86e30c",
+      "consumer_ref": "611fed018a7191a807ed401b79e50b75a097716c",
       "kind": "go_module_require",
       "requires": [
         {
           "module": "github.com/apstndb/spannerplan",
-          "version": "v0.2.1"
+          "version": "v0.3.3"
         }
       ],
-      "notes": "Observed main tip on 2026-07-18. Informational only; canary uses the published v0.33.0 pin."
+      "notes": "Observed main commit. Declared Go version 1.26.12. The live check uses the release pin."
+    },
+    {
+      "consumer": "execspansql",
+      "consumer_ref": "v0.7.0",
+      "kind": "go_module_require",
+      "canary": true,
+      "repo": "apstndb/execspansql",
+      "path": "go.mod",
+      "requires": [
+        {
+          "module": "github.com/apstndb/spannerplan",
+          "version": "v0.3.2"
+        },
+        {
+          "module": "github.com/apstndb/spannerplanviz",
+          "version": "v0.11.0"
+        }
+      ],
+      "notes": "Published release. Declared Go version 1.26.0."
     },
     {
       "consumer": "spannerplan-rs",
-      "consumer_ref": "7793f4c02ec01282e4af9a2f86ee878dc6b3b77b",
+      "consumer_ref": "380a6ab212c6f533b254f326087331a030873260",
       "kind": "parity_workflow_pin",
-      "parity_go_install": "github.com/apstndb/spannerplan/cmd/rendertree@v0.3.0-alpha.2",
+      "parity_go_install": "github.com/apstndb/spannerplan/cmd/rendertree@v0.3.3",
       "fixture_sync_ref": "v0.2.1",
       "latest_published_release": "v0.1.0-alpha.3",
-      "notes": "Observed main merge snapshot on 2026-07-18. Required CI installs rendertree@v0.3.0-alpha.2 and the Rust core carries structural-signature v1alpha1 byte parity with the copied Go alpha.2 golden. General reference fixture copies under testdata/ were last synced at spannerplan v0.2.1. Latest published distribution remains v0.1.0-alpha.3 because this main-only train added no WASM, FFI, or JavaScript surface. Weekly canary vs spannerplan@latest lives in spannerplan-rs and is non-blocking."
+      "notes": "Parity CI installs rendertree v0.3.3. The separate weekly check follows the latest version. The reference and rendertree fixtures in testdata/PROVENANCE.md come from v0.2.1. The structured rows and signature fixtures come from v0.3.0-alpha.2."
     },
     {
       "consumer": "spanner-plan-viewer-tui",
