@@ -57,7 +57,7 @@ type tableRenderDef struct {
 func (tdef tableRenderDef) ColumnMapFunc(row plantree.RowWithPredicates) ([]string, error) {
 	var columns []string
 	for _, s := range tdef.Columns {
-		v, err := s.MapFunc(row)
+		v, err := s.value(row)
 		if err != nil {
 			return nil, err
 		}
@@ -124,6 +124,14 @@ type columnRenderDef struct {
 	Inline    inlineType
 }
 
+func (d columnRenderDef) value(row plantree.RowWithPredicates) (string, error) {
+	value, err := d.MapFunc(row)
+	if err != nil {
+		return "", fmt.Errorf("column %q at node %d: %w", d.Name, row.ID, err)
+	}
+	return value, nil
+}
+
 func (d columnRenderDef) shouldInline(inline bool) bool {
 	switch d.Inline {
 	case inlineTypeAlways:
@@ -147,7 +155,7 @@ func templateMapFunc(tmplName, tmplText string) (func(row plantree.RowWithPredic
 
 	return func(row plantree.RowWithPredicates) (string, error) {
 		var sb strings.Builder
-		if err = tmpl.Execute(&sb, row); err != nil {
+		if err := tmpl.Execute(&sb, row); err != nil {
 			return "", err
 		}
 
@@ -313,6 +321,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 	knownFlag := flagSet.String("known-flag", "", "Format known flags: 'label' or 'raw' (default: label)")
 	compact := flagSet.Bool("compact", false, "Enable compact format")
 	tableless := flagSet.Bool("tableless", false, "Shortcut for --layout=tableless")
+	strictTemplates := flagSet.Bool("strict-templates", false, "Fail on inline column template errors. Table column errors always fail.")
 	inlineStats := flagSet.Bool("inline-stats", false, "Enable inline stats")
 	wrapWidth := flagSet.Int("wrap-width", 0, "Number of characters at which to wrap the Operator column content. 0 means no wrapping.")
 	hangingIndent := flagSet.Bool("hanging-indent", false, "Enable hanging indent for wrapped lines after node-local prefixes such as [Input] and [Map]")
@@ -464,6 +473,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 		resolveScalarVarsRecursive: *resolveScalarVarsRecursive,
 		disallowUnknownStats:       *disallowUnknownStats,
 		inlineStats:                *inlineStats,
+		strictTemplates:            *strictTemplates,
 		plantreeOptions:            opts,
 	})
 	if err != nil {
@@ -483,6 +493,7 @@ type renderTreeOptions struct {
 	resolveScalarVarsRecursive bool
 	disallowUnknownStats       bool
 	inlineStats                bool
+	strictTemplates            bool
 	plantreeOptions            []plantree.Option
 }
 
@@ -514,7 +525,10 @@ func renderTreeImpl(planNodes []*sppb.PlanNode, renderOpts renderTreeOptions) (s
 		if preErr != nil {
 			return "", preErr
 		}
-		rendered := inlineColumnValues(inlineColumns, preRows)
+		rendered, inlineErr := inlineColumnValues(inlineColumns, preRows, renderOpts.strictTemplates)
+		if inlineErr != nil {
+			return "", inlineErr
+		}
 		var occurrence int
 		secondPass := append(slices.Clone(plantreeOptions), plantree.WithQueryPlanOptions(
 			spannerplan.WithInlineStatsFunc(func(*sppb.PlanNode) []string {
@@ -562,13 +576,16 @@ func inlineColumns(renderDef tableRenderDef, inlineStats bool) []columnRenderDef
 	})
 }
 
-func inlineColumnValues(columns []columnRenderDef, rows []plantree.RowWithPredicates) [][]string {
+func inlineColumnValues(columns []columnRenderDef, rows []plantree.RowWithPredicates, strict bool) ([][]string, error) {
 	rendered := make([][]string, len(rows))
 	for i, row := range rows {
 		var lines []string
 		for _, def := range columns {
-			v, err := def.MapFunc(row)
+			v, err := def.value(row)
 			if err != nil {
+				if strict {
+					return nil, err
+				}
 				slog.Warn("failed to execute map function for inline stat", "node_id", row.ID, "name", def.Name, "err", err)
 				continue
 			}
@@ -578,7 +595,7 @@ func inlineColumnValues(columns []columnRenderDef, rows []plantree.RowWithPredic
 		}
 		rendered[i] = lines
 	}
-	return rendered
+	return rendered, nil
 }
 
 func shouldRenderWithStats(qp []*sppb.PlanNode, parsedMode explainMode) bool {
