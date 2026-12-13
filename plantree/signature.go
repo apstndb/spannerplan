@@ -54,8 +54,7 @@ const StructuralSignatureVersion = "spannerplan.structural_signature.v1alpha1"
 // capture; unequal signatures prove a structural difference within this version's
 // included fields.
 //
-// This API is intentionally not the machine-readable PlanTreeNode surface
-// discussed in issue #30 and does not expose viewer structured-row DTOs.
+// To inspect the underlying operator occurrences and counters, use [ProcessPlanTree].
 func StructuralSignature(qp *spannerplan.QueryPlan) (string, error) {
 	if qp == nil {
 		return "", errors.New("plantree: QueryPlan is nil")

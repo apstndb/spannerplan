@@ -132,15 +132,37 @@ type ScalarChildLink struct {
 	ChildIndex int32
 }
 
-type renderedNode struct {
-	ID                 int32
-	ContinuationAnchor string
-	NodeText           string
-	DisplayName        string
-	Predicates         []string
-	ExecutionStats     stats.ExecutionStats
-	ScalarChildLinks   []ScalarChildLink
-	Children           []*renderedNode
+// PlanTreeNode describes one visible occurrence before wrapping or layout.
+// A shared PlanNode can occur more than once with the same ID and different
+// incoming LinkType values. Children follow visible ChildLinks order.
+// The JSON encoding is a convenience and may change between versions.
+type PlanTreeNode struct {
+	ID          int32  `json:"id"`
+	DisplayName string `json:"displayName"`
+	// Text includes the node-local link prefix, such as "[Map] ".
+	Text     string `json:"text"`
+	LinkType string `json:"linkType,omitempty"`
+	// Predicates keeps each condition's type, description and source node.
+	Predicates []ScalarChildLink `json:"predicates,omitempty"`
+	// ScalarChildLinks also includes non-predicate scalar parameters, in order.
+	ScalarChildLinks []ScalarChildLink    `json:"scalarChildLinks,omitempty"`
+	ExecutionStats   stats.ExecutionStats `json:"executionStats"`
+	Children         []*PlanTreeNode      `json:"children,omitempty"`
+}
+
+func (n *PlanTreeNode) predicateText() []string {
+	var text []string
+	for _, p := range n.Predicates {
+		text = append(text, p.Type+": "+p.Description)
+	}
+	return text
+}
+
+func linkPrefix(linkType string, compact bool) string {
+	if linkType == "" {
+		return ""
+	}
+	return "[" + linkType + "]" + lo.Ternary(compact, "", " ")
 }
 
 // Text returns the full rendered row text, with the tree prefix prepended to each node text line.
@@ -174,10 +196,10 @@ type options struct {
 	wrapper              *tabwrap.Condition
 }
 
-// Option configures [ProcessPlan].
+// Option configures [ProcessPlan] and [ProcessPlanTree].
 type Option func(*options)
 
-// DisallowUnknownStats makes [ProcessPlan] fail on unknown execution-stat keys.
+// DisallowUnknownStats rejects unknown execution-stat keys in either builder.
 func DisallowUnknownStats() Option {
 	return func(o *options) {
 		o.disallowUnknownStats = true
@@ -218,33 +240,48 @@ func WithHangingIndent() Option {
 	}
 }
 
-// ProcessPlan converts a query plan into rendered tree rows with predicate and execution metadata.
-func ProcessPlan(qp *spannerplan.QueryPlan, opts ...Option) (rows []RowWithPredicates, err error) {
-	o := options{
-		style:   treerender.DefaultStyle(),
-		wrapper: defaultWrapCondition,
-	}
+func planOptions(opts []Option) options {
+	o := options{style: treerender.DefaultStyle(), wrapper: defaultWrapCondition}
 	for _, opt := range opts {
-		if opt == nil {
-			continue
+		if opt != nil {
+			opt(&o)
 		}
-		opt(&o)
 	}
 	if o.wrapper == nil {
 		o.wrapper = defaultWrapCondition
 	}
+	return o
+}
+
+// ProcessPlanTree builds the same visible tree as [ProcessPlan] without ASCII
+// branches or line wrapping. Use it for UIs and comparisons that need children,
+// predicates and counters. Title and stat options still apply. Layout options
+// such as [WithWrapWidth] have no effect. A hidden root returns (nil, nil).
+func ProcessPlanTree(qp *spannerplan.QueryPlan, opts ...Option) (*PlanTreeNode, error) {
+	o := planOptions(opts)
+	return buildPlanTree(qp, &o)
+}
+
+func buildPlanTree(qp *spannerplan.QueryPlan, o *options) (*PlanTreeNode, error) {
+	if qp == nil || len(qp.PlanNodes()) == 0 {
+		return nil, errors.New("plantree: empty query plan")
+	}
+	root, err := buildRenderedTree(qp, nil, -1, o, make(map[int32]struct{}), &traversalState{})
+	if err != nil && !errors.Is(err, ErrTraversalLimitExceeded) {
+		return nil, fmt.Errorf("failed to build rendered tree: %w", err)
+	}
+	return root, err
+}
+
+// ProcessPlan converts a query plan into rendered tree rows with predicate and execution metadata.
+func ProcessPlan(qp *spannerplan.QueryPlan, opts ...Option) (rows []RowWithPredicates, err error) {
+	o := planOptions(opts)
 	if o.wrapWidth != nil && *o.wrapWidth < 0 {
 		return nil, fmt.Errorf("wrap width cannot be negative: %d", *o.wrapWidth)
 	}
-	root, err := buildRenderedTree(qp, nil, -1, &o, make(map[int32]struct{}), &traversalState{})
-	if err != nil {
-		if errors.Is(err, ErrTraversalLimitExceeded) {
-			return nil, err
-		}
-		return nil, fmt.Errorf("failed to build rendered tree: %w", err)
-	}
-	if root == nil {
-		return nil, nil
+	root, err := buildPlanTree(qp, &o)
+	if err != nil || root == nil {
+		return nil, err
 	}
 
 	wrapWidth := 0
@@ -252,10 +289,10 @@ func ProcessPlan(qp *spannerplan.QueryPlan, opts ...Option) (rows []RowWithPredi
 		wrapWidth = *o.wrapWidth
 	}
 	renderRows, err := treerender.RenderTreeWithOptions(root, o.style,
-		func(n *renderedNode) string { return n.NodeText },
-		func(n *renderedNode) []*renderedNode { return n.Children },
-		treerender.RenderOptions[renderedNode]{
-			GetContinuationAnchor: func(n *renderedNode) string { return n.ContinuationAnchor },
+		func(n *PlanTreeNode) string { return n.Text },
+		func(n *PlanTreeNode) []*PlanTreeNode { return n.Children },
+		treerender.RenderOptions[PlanTreeNode]{
+			GetContinuationAnchor: func(n *PlanTreeNode) string { return linkPrefix(n.LinkType, o.compact) },
 			WrapWidth:             wrapWidth,
 			WrapCondition:         o.wrapper,
 			ContinuationIndent:    mapHangingIndent(o.hangingIndent),
@@ -279,7 +316,7 @@ func ProcessPlan(qp *spannerplan.QueryPlan, opts ...Option) (rows []RowWithPredi
 		result = append(result, RowWithPredicates{
 			ID:               node.ID,
 			DisplayName:      node.DisplayName,
-			Predicates:       node.Predicates,
+			Predicates:       node.predicateText(),
 			ScalarChildLinks: node.ScalarChildLinks,
 			TreePart:         row.TreePart,
 			NodeText:         row.NodeText,
@@ -297,7 +334,7 @@ func buildRenderedTree(
 	opts *options,
 	ancestors map[int32]struct{},
 	state *traversalState,
-) (*renderedNode, error) {
+) (*PlanTreeNode, error) {
 	var link *sppb.PlanNode_ChildLink
 	if parent != nil {
 		childLinks := parent.GetChildLinks()
@@ -309,8 +346,6 @@ func buildRenderedTree(
 	if !qp.IsVisible(link) {
 		return nil, nil
 	}
-
-	sep := lo.Ternary(!opts.compact, " ", "")
 
 	node := qp.GetNodeByChildLink(link)
 	if node == nil {
@@ -345,51 +380,45 @@ func buildRenderedTree(
 	ancestors[node.GetIndex()] = struct{}{}
 	defer delete(ancestors, node.GetIndex())
 	linkType := qp.LinkTypeInParent(parent, childLinkIndex)
-	continuationAnchor := lo.Ternary(linkType != "", "["+linkType+"]"+sep, "")
-	nodeText := continuationAnchor + spannerplan.NodeTitle(node, opts.queryplanOptions...)
+	prefix := linkPrefix(linkType, opts.compact)
+	nodeText := prefix + spannerplan.NodeTitle(node, opts.queryplanOptions...)
 
-	var predicates []string
+	var predicates []ScalarChildLink
+	scalarLinks := make([]ScalarChildLink, 0)
 	for _, cl := range node.GetChildLinks() {
-		if !qp.IsPredicate(cl) {
+		child := qp.GetNodeByChildLink(cl)
+		isPredicate := qp.IsPredicate(cl)
+		if child.GetKind() != sppb.PlanNode_SCALAR && !isPredicate {
 			continue
 		}
-
-		predicates = append(predicates, fmt.Sprintf("%s: %s",
-			cl.GetType(),
-			qp.GetNodeByChildLink(cl).GetShortRepresentation().GetDescription()))
-	}
-
-	resolvedChildLinks := lo.Map(node.GetChildLinks(), func(item *sppb.PlanNode_ChildLink, _ int) *spannerplan.ResolvedChildLink {
-		return qp.ResolveChildLink(item)
-	})
-
-	scalarChildLinks := lo.Filter(resolvedChildLinks, func(item *spannerplan.ResolvedChildLink, _ int) bool {
-		return item.Child.GetKind() == sppb.PlanNode_SCALAR
-	})
-
-	renderedScalarChildLinks := lo.Map(scalarChildLinks, func(item *spannerplan.ResolvedChildLink, _ int) ScalarChildLink {
-		return ScalarChildLink{
-			Type:        item.ChildLink.GetType(),
-			Variable:    item.ChildLink.GetVariable(),
-			Description: item.Child.GetShortRepresentation().GetDescription(),
-			DisplayName: item.Child.GetDisplayName(),
-			ChildIndex:  item.Child.GetIndex(),
+		detail := ScalarChildLink{
+			Type:        cl.GetType(),
+			Variable:    cl.GetVariable(),
+			Description: child.GetShortRepresentation().GetDescription(),
+			DisplayName: child.GetDisplayName(),
+			ChildIndex:  child.GetIndex(),
 		}
-	})
+		if isPredicate {
+			predicates = append(predicates, detail)
+		}
+		if child.GetKind() == sppb.PlanNode_SCALAR {
+			scalarLinks = append(scalarLinks, detail)
+		}
+	}
 
 	executionStats, err := stats.Extract(node, opts.disallowUnknownStats)
 	if err != nil {
 		return nil, err
 	}
 
-	rendered := &renderedNode{
-		ID:                 node.GetIndex(),
-		ContinuationAnchor: continuationAnchor,
-		NodeText:           nodeText,
-		DisplayName:        node.GetDisplayName(),
-		Predicates:         predicates,
-		ExecutionStats:     *executionStats,
-		ScalarChildLinks:   renderedScalarChildLinks,
+	rendered := &PlanTreeNode{
+		ID:               node.GetIndex(),
+		LinkType:         linkType,
+		Text:             nodeText,
+		DisplayName:      node.GetDisplayName(),
+		Predicates:       predicates,
+		ExecutionStats:   *executionStats,
+		ScalarChildLinks: scalarLinks,
 	}
 
 	for childIndex, child := range node.GetChildLinks() {
@@ -417,10 +446,10 @@ func mapHangingIndent(enabled bool) treerender.ContinuationIndent {
 	return treerender.ContinuationIndentTree
 }
 
-func collectPreorder(root *renderedNode) []*renderedNode {
-	var nodes []*renderedNode
-	var walk func(*renderedNode)
-	walk = func(n *renderedNode) {
+func collectPreorder(root *PlanTreeNode) []*PlanTreeNode {
+	var nodes []*PlanTreeNode
+	var walk func(*PlanTreeNode)
+	walk = func(n *PlanTreeNode) {
 		if n == nil {
 			return
 		}

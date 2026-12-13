@@ -1,5 +1,5 @@
 /*
-Package plantree provides functionality to render PlanNode as ASCII tree (EXPERIMENTAL).
+Package plantree builds structured operator trees and renders Spanner query plans as text (EXPERIMENTAL).
 
 # RowWithPredicates and tree prefix
 
@@ -31,12 +31,17 @@ at the time of this change uses ProcessPlan and Text/FormatID only, not TreePart
 Breaking changes in this package are called out in the release / PR description when
 they affect exported options or types.
 
+# Structured trees
+
+[ProcessPlanTree] returns a tree of [PlanTreeNode] values with unwrapped
+operator text, scalar links, predicates, and execution statistics. Walk
+[PlanTreeNode.Children] in order to visit every visible occurrence, including a
+shared node reached by multiple links.
+
 # Structural signatures
 
 [StructuralSignature] returns a deterministic, versioned canonical string for
-comparing visible relational plan structure. It is intentionally separate from
-any machine-readable PlanTreeNode / ProcessPlanTree API (see issue #30) and does
-not expose viewer structured-row DTOs.
+comparing visible relational plan structure.
 
 The signature ignores plan-node IDs and execution statistics, preserves ordered
 child occurrences and parent link types, and uses the same depth / occurrence
