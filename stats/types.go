@@ -55,3 +55,10 @@ type ExecutionStats struct {
 	SeekCount                      ExecutionStatsValue   `json:"Seek Count"`
 	HashJoinExtraBuildPasses       ExecutionStatsValue   `json:"HashJoin Extra Build Passes"`
 }
+
+// PeakBufferingMemoryUsageKBytes returns the "Peak Buffering Memory Usage (KBytes)"
+// metric. The original PeekBufferingMemoryUsageKBytes field remains available to
+// Go callers and templates and is the sole JSON field for this metric.
+func (s ExecutionStats) PeakBufferingMemoryUsageKBytes() ExecutionStatsValue {
+	return s.PeekBufferingMemoryUsageKBytes
+}
