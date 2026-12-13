@@ -163,6 +163,31 @@ $ cat custom.yaml
   template: '{{.ExecutionStats.RemoteCalls.Total}}'
   alignment: RIGHT
   inline: ALWAYS
+- name: Seeks
+  template: '{{.ExecutionStats.SeekCount.Total}}'
+  alignment: RIGHT
+  inline: ALWAYS
+- name: ExtraBuildPasses
+  template: '{{.ExecutionStats.HashJoinExtraBuildPasses.Total}}'
+  alignment: RIGHT
+  inline: ALWAYS
+```
+
+An explicit zero appears inline. The last scan has no seek count.
+
+```console
+$ rendertree --mode PROFILE --custom-file custom.yaml --tableless --print none <<'JSON'
+{"planNodes":[
+  {"kind":"RELATIONAL","displayName":"Hash Join","childLinks":[{"childIndex":1},{"childIndex":2}],
+   "executionStats":{"HashJoin Extra Build Passes":{"total":"0","unit":"times"}}},
+  {"index":1,"kind":"RELATIONAL","displayName":"Scan",
+   "executionStats":{"Seek Count":{"total":"1153","unit":"times"}}},
+  {"index":2,"kind":"RELATIONAL","displayName":"Scan"}
+]}
+JSON
+0|Hash Join (ExtraBuildPasses=0)
+1|+- Scan (Seeks=1153)
+2|+- Scan
 ```
 
 ### Inline stats
@@ -258,7 +283,9 @@ $ cat distributed_cross_apply_profile.yaml | \
       --custom-column '{"name":"ID","template":"{{.FormatID}}","alignment":"RIGHT"}' \
       --custom-column '{"name":"Operator","template":"{{.Text}}"}' \
       --custom-column '{"name":"CPU Time","template":"{{.ExecutionStats.CpuTime | secsToS}}"}' \
-      --custom-column '{"name":"remote_calls","template":"{{.ExecutionStats.RemoteCalls.Total}}","inline":"ALWAYS"}'
+      --custom-column '{"name":"remote_calls","template":"{{.ExecutionStats.RemoteCalls.Total}}","inline":"ALWAYS"}' \
+      --custom-column '{"name":"Seeks","template":"{{.ExecutionStats.SeekCount.Total}}","inline":"ALWAYS"}' \
+      --custom-column '{"name":"ExtraBuildPasses","template":"{{.ExecutionStats.HashJoinExtraBuildPasses.Total}}","inline":"ALWAYS"}'
 +-----+-------------------------------------------------------------------------------------------+----------+
 | ID  | Operator                                                                                  | CPU Time |
 +-----+-------------------------------------------------------------------------------------------+----------+

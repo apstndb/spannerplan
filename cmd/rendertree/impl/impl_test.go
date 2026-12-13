@@ -1051,6 +1051,44 @@ func TestRun_CustomColumn(t *testing.T) {
 	}
 }
 
+func TestRun_CustomColumnSeekCountAndHashJoinPasses(t *testing.T) {
+	t.Parallel()
+
+	// A reported zero must remain visible. The last scan has no counters.
+	const input = `{"planNodes":[
+  {"kind":"RELATIONAL","displayName":"Hash Join","childLinks":[{"childIndex":1},{"childIndex":2}],
+   "executionStats":{"HashJoin Extra Build Passes":{"total":"0","unit":"times"}}},
+  {"index":1,"kind":"RELATIONAL","displayName":"Scan",
+   "executionStats":{"Seek Count":{"total":"1153","unit":"times"}}},
+  {"index":2,"kind":"RELATIONAL","displayName":"Scan"}
+]}`
+	for _, tc := range []struct {
+		name string
+		flag string
+		want string
+	}{
+		{"columns", "--disallow-unknown-stats", "0|Hash Join||0\n1|+- Scan|1153\n2|+- Scan"},
+		{"inline", "--inline-stats", "0|Hash Join (Extra=0)\n1|+- Scan (Seeks=1153)\n2|+- Scan"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			err := run([]string{
+				"--mode", "PROFILE", "--tableless", "--print", "none", tc.flag,
+				"--custom-column", `{"name":"ID","template":"{{.ID}}"}`,
+				"--custom-column", `{"name":"Operator","template":"{{.Text}}"}`,
+				"--custom-column", `{"name":"Seeks","template":"{{.ExecutionStats.SeekCount.Total}}"}`,
+				"--custom-column", `{"name":"Extra","template":"{{.ExecutionStats.HashJoinExtraBuildPasses.Total}}"}`,
+			}, strings.NewReader(input), &stdout, &stderr)
+			if err != nil {
+				t.Fatalf("run() error = %v\nstderr=%s", err, stderr.String())
+			}
+			if diff := cmp.Diff(tc.want, strings.TrimSuffix(stdout.String(), "\n")); diff != "" {
+				t.Errorf("output mismatch (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
 func TestRun_InlineCustomColumnKeepsRowContext(t *testing.T) {
 	t.Parallel()
 

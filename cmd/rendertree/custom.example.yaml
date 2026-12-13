@@ -16,3 +16,11 @@
   template: '{{.ExecutionStats.RemoteCalls.Total}}'
   alignment: RIGHT
   inline: ALWAYS
+- name: Seeks
+  template: '{{.ExecutionStats.SeekCount.Total}}'
+  alignment: RIGHT
+  inline: ALWAYS
+- name: ExtraBuildPasses
+  template: '{{.ExecutionStats.HashJoinExtraBuildPasses.Total}}'
+  alignment: RIGHT
+  inline: ALWAYS
