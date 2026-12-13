@@ -180,16 +180,21 @@ func compareOccurrence(out *strings.Builder, path string, left, right *plantree.
 	}
 }
 
-// Classify subtrees bottom up by label (including the incoming role) and
-// ordered child classes. Two Union Inputs over different scans can be paired.
+// Classify subtrees bottom up by label (including the incoming role),
+// ordered predicates and child classes. Two Union Inputs over different
+// scans can be paired.
 // IDs and counters cannot break a tie between otherwise identical branches.
 func ambiguousSiblings(roots ...*plantree.PlanTreeNode) map[*plantree.PlanTreeNode]bool {
-	type shape struct{ label, children string }
+	type shape struct{ label, predicates, children string }
 	classes := make(map[shape]int)
 	ambiguous := make(map[*plantree.PlanTreeNode]bool)
 	var classify func(*plantree.PlanTreeNode) int
 	classify = func(n *plantree.PlanTreeNode) int {
-		var children strings.Builder
+		var predicates, children strings.Builder
+		for _, p := range n.Predicates {
+			// Match the signature fields, excluding the capture-local child ID.
+			fmt.Fprintf(&predicates, "%q:%q\n", p.Type, p.Description)
+		}
 		seen := make(map[int]*plantree.PlanTreeNode)
 		for _, child := range n.Children {
 			id := classify(child)
@@ -199,7 +204,7 @@ func ambiguousSiblings(roots ...*plantree.PlanTreeNode) map[*plantree.PlanTreeNo
 			seen[id] = child
 			fmt.Fprintf(&children, "/%d", id)
 		}
-		key := shape{n.Text, children.String()}
+		key := shape{n.Text, predicates.String(), children.String()}
 		if classes[key] == 0 {
 			classes[key] = len(classes) + 1
 		}

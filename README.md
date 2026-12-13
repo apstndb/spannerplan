@@ -72,8 +72,8 @@ go run ./examples/compare --counter 'Seek Count' before.json after.json
 
 The example keeps missing counts distinct from zero. Node IDs are local to each
 capture. Comparison stops when signatures differ or the plans share nodes
-differently. It distinguishes same-label siblings by their descendants and
-skips branches that still have identical labels throughout.
+differently. The example uses predicates and descendants to tell siblings with
+the same label apart. It skips branches that remain ambiguous.
 A shared node shows the same counters on each path, so summing them would
 double-count its work.
 

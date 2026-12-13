@@ -115,6 +115,28 @@ func TestCompareDistinctBranches(t *testing.T) {
 	}
 }
 
+func TestCompareSiblingPredicates(t *testing.T) {
+	const input = `{"planNodes":[
+        {"kind":"RELATIONAL","displayName":"Union All","childLinks":[{"childIndex":1},{"childIndex":3}]},
+        {"index":1,"kind":"RELATIONAL","displayName":"Scan","childLinks":[{"childIndex":2,"type":"Seek Condition"}],"executionStats":{"rows":{"total":"3"}}},
+        {"index":2,"kind":"SCALAR","displayName":"Function","shortRepresentation":{"description":"($K = 1)"}},
+        {"index":3,"kind":"RELATIONAL","displayName":"Scan","childLinks":[{"childIndex":4,"type":"Seek Condition"}],"executionStats":{"rows":{"total":"7"}}},
+        {"index":4,"kind":"SCALAR","displayName":"Function","shortRepresentation":{"description":"($K = 2)"}}]}`
+	after := strings.Replace(input, `"total":"7"`, `"total":"5"`, 1)
+	got, err := compareFiles(t, input, after, "--counter", "rows")
+	if err != nil || !strings.Contains(got, "root/0  Scan\n  rows  3 -> 3 (+0)") ||
+		!strings.Contains(got, "root/1  Scan\n  rows  7 -> 5 (-2)") {
+		t.Fatalf("different predicates: output=%q err=%v", got, err)
+	}
+
+	// The predicate nodes still have different IDs after this replacement.
+	twins := strings.Replace(input, "($K = 2)", "($K = 1)", 1)
+	got, err = compareFiles(t, twins, twins, "--counter", "rows")
+	if err != nil || strings.Count(got, "ambiguous") != 2 || strings.Contains(got, "->") {
+		t.Fatalf("identical predicates: output=%q err=%v", got, err)
+	}
+}
+
 func TestCompareFlags(t *testing.T) {
 	var out bytes.Buffer
 	if err := run([]string{"--counter", "bad"}, &out); err == nil || !strings.Contains(err.Error(), "unknown counter") || out.Len() != 0 {
