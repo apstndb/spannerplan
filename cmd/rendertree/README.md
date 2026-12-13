@@ -143,6 +143,13 @@ Aggregates(identified by ID):
 Rendered stats columns are customizable using `--custom-file` or repeatable
 `--custom-column` flags. These two forms are mutually exclusive.
 
+Table template execution errors stop rendering. Inline template execution
+errors normally log a warning. Pass `--strict-templates` to stop on either
+error and report the failing column and plan node. For a valid field such as
+`{{.ExecutionStats.PeakBufferingMemoryUsageKBytes.Total}}`, an absent metric
+still renders a blank cell. The `PeekBufferingMemoryUsageKBytes` spelling also
+works.
+
 ```
 $ cat custom.yaml
 - name: ID
