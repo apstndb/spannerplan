@@ -48,7 +48,10 @@ $ gcloud spanner databases execute-sql ${DATABASE_ID} --sql="SELECT * FROM Singe
 +----+-------------------------------------------------------+------+-------+---------+
 ```
 
-Note: `--mode=PLAN` and `--mode=PROFILE` can be omitted because the default `--mode=AUTO` can detect whether the input has execution statistics or not.
+By default, `--mode=AUTO` selects the PROFILE layout when the first plan node
+has `executionStats`. A DML PLAN can also carry those stats on its root node.
+The layout cannot tell you the original request mode. Pass `--mode=PLAN` or
+`--mode=PROFILE` explicitly when you know the request mode.
 
 ## Scalar appendices
 

@@ -301,7 +301,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 	flagSet.SetOutput(stderr)
 
 	customFile := flagSet.String("custom-file", "", "Read custom table column definitions from a YAML file (mutually exclusive with --custom-column)")
-	mode := flagSet.String("mode", "AUTO", "PROFILE, PLAN, AUTO(ignore case)")
+	mode := flagSet.String("mode", "AUTO", "AUTO uses the PROFILE layout when the first node has executionStats, even in a DML PLAN. This cannot identify the request mode. Use --mode=PLAN or --mode=PROFILE when known (case-insensitive).")
 	printSectionsStr := flagSet.String("print", "basic", printFlagUsage)
 	showScalarVars := flagSet.Bool("show-vars", false, "show scalar variable assignments in semantic appendix sections")
 	resolveScalarVars := flagSet.Bool("resolve-vars", false, "EXPERIMENTAL: resolve scalar variable aliases in semantic appendix sections")
