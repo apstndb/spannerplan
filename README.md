@@ -10,6 +10,15 @@ See [ECOSYSTEM.md](ECOSYSTEM.md) and [`ecosystem/matrix.json`](ecosystem/matrix.
 for how this module relates to spannerplan-rs, spannerplanviz, rendertree-web,
 and the local unpublished diagnostics viewer.
 
+## Saved plans
+
+`spannerplan.ExtractQueryPlan` accepts JSON or YAML containing a `QueryPlan`
+(`planNodes`), a `ResultSetStats` (`queryPlan`), or a `ResultSet` (`stats`). To
+save column names and types without storing data rows, include
+`metadata.rowType` and `stats` in a `ResultSet` and omit `rows`. Include
+`queryPlan` and any `queryStats`, `rowCountExact`, or `rowCountLowerBound` from
+the capture in `stats`. Only a `ResultSet` can supply the row type.
+
 ## Directory overview
 
 - [`asciitable`](./asciitable): Generic ASCII table, tableless row, and appendix rendering helpers.
