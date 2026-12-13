@@ -15,8 +15,9 @@ with `go run ./ecosystem/cmd/render`, and verify with
 |---|---|
 | [spannerplan](https://github.com/apstndb/spannerplan) (Go) | Ecosystem semantic reference: plan parsing, tree building, text rendering, and golden-output generation for ports. Pure Go — no CGO/Rust/WASM requirements. |
 | [spannerplan-rs](https://github.com/apstndb/spannerplan-rs) (Rust) | Distribution core for non-Go ecosystems (C FFI, browser WASM, GitHub-Release JS tarballs). Follows the Go reference via byte-for-byte parity tests and never forks rendering semantics; "canonical" claims in its docs are scoped to that repository's internals. |
-| [spannerplanviz](https://github.com/apstndb/spannerplanviz) (Go) | Diagram source renderer (Mermaid, DOT via the `dot` package, and D2) plus native Graphviz rasterization for CLI use. |
+| [spannerplanviz](https://github.com/apstndb/spannerplanviz) (Go 1.25.0 at v0.11.0) | Diagram source renderer (Mermaid, DOT via the `dot` package, and D2) plus native Graphviz rasterization for CLI use. |
 | [rendertree-web](https://github.com/apstndb/rendertree-web) (Go/WASM + TypeScript) | Lightweight public renderer/playground (GitHub Pages). Thin composition over the libraries; bundle size and safe rendering of untrusted plans are first-class requirements. |
+| [execspansql](https://github.com/apstndb/execspansql) (Go) | SQL client that can save query plans separately from result rows with `--plan-output`. |
 | spanner-plan-viewer (local unpublished) | Experimental interactive diagnostics workbench (local checkout only; no published GitHub remote). Not a product dependency of this release train and not a canary target. |
 | spanner-plan-viewer-tui (Go / Bubble Tea; local unpublished) | Sister terminal viewer over the Go reference Plantree semantics. Its outline uses occurrence identity and its explicit export uses the reference text renderer; it has no published GitHub remote and is not a canary target. |
 <!-- ecosystem-roles:end -->
@@ -85,21 +86,22 @@ responsibility and pin visibility only; it likewise has no public canary.
 ## Compatibility matrix
 
 <!-- ecosystem-matrix:begin -->
-As of 2026-07-18:
+As of 2026-12-14:
 
-Rows record observed pins and declared module floors only. A go.mod require is not a compatibility or validation claim unless an entry explicitly says so.
+Rows record observed pins and declared module floors. They do not establish compatibility. The local TUI row retains the July 18 snapshot.
 
-spannerplan tags observed while writing this matrix: latest non-prerelease v0.2.1; prerelease v0.3.0-alpha.2.
+spannerplan tags observed while writing this matrix: latest non-prerelease v0.3.4; prerelease v0.3.0-alpha.3.
 
 These are v0 releases and do not imply a stable compatibility contract.
 
 | Consumer | Observed ref | Declared / recorded pins |
 |---|---|---|
-| spannerplanviz | `v0.10.2` | `github.com/apstndb/spannerplan v0.2.0` |
-| rendertree-web | `2f260a07666b589422fafac870a050e177c02b33` | `github.com/apstndb/spannerplan v0.2.1`; `github.com/apstndb/spannerplanviz v0.10.2` |
-| spanner-mycli | `v0.33.0` | `github.com/apstndb/spannerplan v0.2.0` |
-| spanner-mycli | `b43f857b194751e2631073bab45ff2026e86e30c` | `github.com/apstndb/spannerplan v0.2.1` |
-| spannerplan-rs | `7793f4c02ec01282e4af9a2f86ee878dc6b3b77b` | parity CI `github.com/apstndb/spannerplan/cmd/rendertree@v0.3.0-alpha.2`; fixtures synced at `v0.2.1`; latest published `v0.1.0-alpha.3` |
+| spannerplanviz | `v0.11.0` | `github.com/apstndb/spannerplan v0.3.0` |
+| rendertree-web | `1b0d85f13f2d7de1f8e97f1917d2431ac1efa7b0` | `github.com/apstndb/spannerplan v0.3.0`; `github.com/apstndb/spannerplanviz v0.11.0` |
+| spanner-mycli | `v0.35.0` | `github.com/apstndb/spannerplan v0.3.0` |
+| spanner-mycli | `611fed018a7191a807ed401b79e50b75a097716c` | `github.com/apstndb/spannerplan v0.3.3` |
+| execspansql | `v0.7.0` | `github.com/apstndb/spannerplan v0.3.2`; `github.com/apstndb/spannerplanviz v0.11.0` |
+| spannerplan-rs | `380a6ab212c6f533b254f326087331a030873260` | parity CI `github.com/apstndb/spannerplan/cmd/rendertree@v0.3.3`; fixtures synced at `v0.2.1`; latest published `v0.1.0-alpha.3` |
 | spanner-plan-viewer-tui | `f9dcc6914a923e385c29be75970c7c580896c0f0` | `github.com/apstndb/spannerplan v0.3.0-alpha.2` |
 <!-- ecosystem-matrix:end -->
 
