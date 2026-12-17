@@ -24,6 +24,12 @@ func newScalarLinkResolver(rows []plantree.RowWithPredicates) scalarLinkResolver
 			if l.Variable == "" {
 				continue
 			}
+			if row.DisplayName == "Array Unnest" && l.Type == "" {
+				// An element is not its input array, and NONE is not a position.
+				// Reserve these names even if another operator binds one too.
+				r[l.Variable] = scalarBinding{}
+				continue
+			}
 			l.Description = strings.TrimSpace(l.Description)
 			if isOrderingScalarLink(row, l) {
 				// Direction belongs to the key at this Sort, not to its value

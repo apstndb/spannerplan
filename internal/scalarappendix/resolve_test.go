@@ -156,3 +156,55 @@ func TestResolveKeySortChain(t *testing.T) {
 		}
 	}
 }
+
+// The input array has a different type and value from the current element.
+// A higher Create Batch can bind the same name for a different purpose.
+func TestResolveKeyUnnest(t *testing.T) {
+	type link = plantree.ScalarChildLink
+	alias := plantree.RowWithPredicates{ID: 1, DisplayName: "Create Batch", ScalarChildLinks: []link{
+		{Variable: "v2.Batch", Description: "$v1", ChildIndex: 12},
+	}}
+	for _, array := range []string{"@ids(array)", "GENERATE_ARRAY(0, 1)", "[0, 1]", "$items"} {
+		unnest := plantree.RowWithPredicates{ID: 4, DisplayName: "Array Unnest", ScalarChildLinks: []link{
+			{Variable: "v2.Batch", Description: array, ChildIndex: 5},
+			{Variable: "pos", Description: "NONE", DisplayName: "Constant", ChildIndex: 8},
+		}}
+		for _, rows := range [][]plantree.RowWithPredicates{{unnest}, {alias, unnest}, {unnest, alias}} {
+			r := newScalarLinkResolver(rows)
+			for _, recursive := range []bool{false, true} {
+				for _, ref := range []string{"$v2.Batch", "$pos"} {
+					got := r.formatKeyScalarLink(link{Description: ref + " (DESC)", DisplayName: "Reference"}, recursive)
+					if got != ref+" DESC" {
+						t.Errorf("array %q recursive=%t reference %q: got %q", array, recursive, ref, got)
+					}
+				}
+			}
+		}
+	}
+}
+
+func TestAggregateKeyThroughUnnestAlias(t *testing.T) {
+	type link = plantree.ScalarChildLink
+	r := newScalarLinkResolver([]plantree.RowWithPredicates{
+		{ID: 1, DisplayName: "Compute", ScalarChildLinks: []link{
+			{Variable: "alias", DisplayName: "Reference", Description: "$k"},
+			{Variable: "id", DisplayName: "Column", Description: "Id"},
+		}},
+		{ID: 4, DisplayName: "Array Unnest", ScalarChildLinks: []link{
+			{Variable: "k", Description: "@ids(array)", DisplayName: "Parameter"},
+			{Variable: "offset", Description: "NONE", DisplayName: "Constant"},
+		}},
+	})
+	for _, recursive := range []bool{false, true} {
+		for _, tc := range []struct{ key, want string }{
+			{"$alias", "$k"},
+			{"$offset", "$offset"},
+			{"$id", "Id"},
+		} {
+			key := link{Type: "Key", Description: tc.key, DisplayName: "Reference"}
+			if got := r.formatAggregateScalarLink(key, recursive); got != tc.want {
+				t.Errorf("recursive=%t key %s: got %s, want %s", recursive, tc.key, got, tc.want)
+			}
+		}
+	}
+}

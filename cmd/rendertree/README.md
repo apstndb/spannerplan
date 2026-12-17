@@ -81,7 +81,8 @@ Semantic appendix sections hide scalar assignment variable names by default. Use
 `--resolve-vars` replaces direct aliases with their assigned expressions.
 `--resolve-vars-recursive` is experimental and follows alias chains, which can produce
 longer expressions. Ambiguous and missing aliases stay visible. A cycle or expansion
-limit leaves the entire key unexpanded.
+limit leaves the entire key unexpanded. `Array Unnest` element and position references
+stay visible because an array or `NONE` is distinct from the corresponding row value.
 
 ### Example
 
