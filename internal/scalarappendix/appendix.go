@@ -2,17 +2,11 @@ package scalarappendix
 
 import (
 	"fmt"
-	"regexp"
 	"slices"
 	"strings"
 
 	"github.com/apstndb/spannerplan/asciitable"
 	"github.com/apstndb/spannerplan/plantree"
-)
-
-var (
-	scalarVariableReferenceRe   = regexp.MustCompile(`\$[A-Za-z0-9_']+(?:\.[A-Za-z0-9_']+)*`)
-	scalarVariableDescriptionRe = regexp.MustCompile(`^\$[A-Za-z0-9_']+(?:\.[A-Za-z0-9_']+)*$`)
 )
 
 // Section selects one appendix section printed after a rendered tree table.
@@ -381,82 +375,6 @@ func semanticScalarLinkFormatter(
 		}
 		return desc
 	}
-}
-
-type scalarLinkResolver struct {
-	variableToDescription map[string]string
-}
-
-func newScalarLinkResolver(rows []plantree.RowWithPredicates) scalarLinkResolver {
-	variableToDescription := map[string]string{}
-	for _, row := range rows {
-		for _, link := range row.ScalarChildLinks {
-			if link.Variable == "" {
-				continue
-			}
-			variableToDescription[link.Variable] = link.Description
-		}
-	}
-	return scalarLinkResolver{variableToDescription: variableToDescription}
-}
-
-func (r scalarLinkResolver) formatKeyScalarLink(link plantree.ScalarChildLink, recursive bool) string {
-	return r.resolveKeyDescription(link.Description, recursive)
-}
-
-func (r scalarLinkResolver) formatAggregateScalarLink(link plantree.ScalarChildLink, recursive bool) string {
-	if link.Type == "Key" {
-		return r.resolveKeyDescription(link.Description, recursive)
-	}
-	return link.Description
-}
-
-func (r scalarLinkResolver) resolveKeyDescription(desc string, recursive bool) string {
-	if !recursive {
-		return normalizeKeyOrderSuffix(r.resolveDirectDescriptionVariables(desc))
-	}
-	return normalizeKeyOrderSuffix(r.resolveDescriptionVariables(desc, map[string]bool{}))
-}
-
-func (r scalarLinkResolver) resolveDirectDescriptionVariables(desc string) string {
-	return scalarVariableReferenceRe.ReplaceAllStringFunc(desc, func(ref string) string {
-		resolved, ok := r.variableToDescription[strings.TrimPrefix(ref, "$")]
-		if !ok {
-			return ref
-		}
-		return strings.TrimSpace(resolved)
-	})
-}
-
-func (r scalarLinkResolver) resolveDescriptionVariables(desc string, seen map[string]bool) string {
-	return scalarVariableReferenceRe.ReplaceAllStringFunc(desc, func(ref string) string {
-		return r.lookupVarRecursive(ref, seen)
-	})
-}
-
-func (r scalarLinkResolver) lookupVarRecursive(ref string, seen map[string]bool) string {
-	if !strings.HasPrefix(ref, "$") {
-		return ref
-	}
-
-	varName := strings.TrimPrefix(ref, "$")
-	if seen[varName] {
-		return ref
-	}
-
-	desc, ok := r.variableToDescription[varName]
-	if !ok {
-		return ref
-	}
-
-	seen[varName] = true
-	defer delete(seen, varName)
-
-	desc = strings.TrimSpace(desc)
-	if scalarVariableDescriptionRe.MatchString(desc) {
-		return r.lookupVarRecursive(desc, seen)
-	}
-	return r.resolveDescriptionVariables(desc, seen)
 }
 
 func normalizeKeyOrderSuffix(s string) string {
