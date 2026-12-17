@@ -76,11 +76,12 @@ Preset names are standalone choices and cannot be mixed into section lists.
 
 ### Scalar variable display
 
-Semantic appendix sections hide scalar assignment variable names by default. Use `--show-vars` when
-the assignment name itself is useful, for example to inspect what `$v1` is assigned to. Use
-`--resolve-vars` to replace direct scalar variable aliases with their assigned expression in semantic
-appendix sections. `--resolve-vars-recursive` is experimental and recursively traces aliases; it is
-useful for investigation, but can produce noisier expanded expressions.
+Semantic appendix sections hide scalar assignment variable names by default. Use
+`--show-vars` to inspect assignments such as `$v1`. In ordering and grouping keys,
+`--resolve-vars` replaces direct aliases with their assigned expressions.
+`--resolve-vars-recursive` is experimental and follows alias chains, which can produce
+longer expressions. Ambiguous and missing aliases stay visible. A cycle or expansion
+limit leaves the entire key unexpanded.
 
 ### Example
 

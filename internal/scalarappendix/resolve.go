@@ -135,6 +135,8 @@ func (e *scalarExpansion) expand(s, kind string) (string, bool) {
 	if kind == "Constant" || kind == "Parameter" || (kind == "Field" && strings.HasPrefix(s, "$")) {
 		return s, true
 	}
+	// A typed Reference identifies one name. A name may itself contain
+	// punctuation. Only untyped or compound expressions need tokenization.
 	if kind == "Reference" && strings.HasPrefix(s, "$") {
 		return e.replace(s, false)
 	}
@@ -156,7 +158,10 @@ func (e *scalarExpansion) expand(s, kind string) (string, bool) {
 				i++
 				continue
 			}
-			v, ok := e.replace(ref, len(s) != len(ref))
+			// A reference surrounded by parentheses already has grouping.
+			end := i + len(ref)
+			grouped := i > 0 && end < len(s) && s[i-1] == '(' && s[end] == ')'
+			v, ok := e.replace(ref, len(s) != len(ref) && !grouped)
 			if !ok {
 				return "", false
 			}
@@ -175,16 +180,20 @@ func (e *scalarExpansion) expand(s, kind string) (string, bool) {
 	return out.String(), true
 }
 
-// Do not interpret dollar signs in quoted values and identifiers. A
-// doubled quote ends one quoted span and starts another.
+// Keep dollar signs inside literals and quoted identifiers opaque. A single
+// quote character inside a triple-quoted literal does not close the span.
 func quotedEnd(s string, start int) (int, bool) {
-	for i := start + 1; i < len(s); i++ {
+	delim := s[start : start+1]
+	if s[start] != '`' && start+3 <= len(s) && s[start+1] == s[start] && s[start+2] == s[start] {
+		delim = s[start : start+3]
+	}
+	for i := start + len(delim); i < len(s); i++ {
 		if s[i] == '\\' {
 			i++
 			continue
 		}
-		if s[i] == s[start] {
-			return i + 1, true
+		if strings.HasPrefix(s[i:], delim) {
+			return i + len(delim), true
 		}
 	}
 	return 0, false
