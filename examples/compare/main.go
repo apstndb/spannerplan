@@ -1,5 +1,7 @@
 // Command compare shows selected counters from two structurally matching plans.
 // Run go run ./examples/compare --counter 'Seek Count' before.json after.json.
+// Add --facets to compare relational steps, scalar expressions, query advice
+// and counters separately, even when the plan structures differ.
 package main
 
 import (
@@ -47,26 +49,40 @@ func run(args []string, out io.Writer) error {
 	var usage strings.Builder
 	fs.SetOutput(&usage)
 	var selected []counter
-	var names []string
+	var names, requested []string
+	var unknown error
 	for _, c := range counters {
 		names = append(names, c.name)
 	}
 	fs.Func("counter", "Select a counter (repeatable): "+strings.Join(names, ", "), func(name string) error {
-		i := slices.Index(names, name)
-		if i < 0 {
-			return fmt.Errorf("unknown counter %q", name)
+		requested = append(requested, name)
+		if i := slices.Index(names, name); i >= 0 {
+			selected = append(selected, counters[i])
+		} else if unknown == nil {
+			// Facets accept any name, and --facets can come later.
+			unknown = fmt.Errorf("invalid value %q for flag -counter: unknown counter %q", name, name)
 		}
-		selected = append(selected, counters[i])
 		return nil
 	})
-	if err := fs.Parse(args); err != nil {
+	byFacet := fs.Bool("facets", false, "Compare relational steps, scalar expressions, advice and counters separately (JSON input only, all counters unless --counter gives exact names, which can be any reported counter)")
+	err := fs.Parse(args)
+	if unknown != nil && !*byFacet {
+		return unknown
+	}
+	if err != nil {
 		if err == flag.ErrHelp {
 			_, err = io.WriteString(out, usage.String())
 		}
 		return err
 	}
 	if fs.NArg() != 2 {
-		return fmt.Errorf("usage: compare [-counter name]... before.json after.json")
+		return fmt.Errorf("usage: compare [-facets] [-counter name]... before.json after.json")
+	}
+	if *byFacet {
+		if slices.Contains(requested, "") || slices.Contains(requested, queryText) {
+			return fmt.Errorf("--counter needs a counter name, and %s is not a counter", queryText)
+		}
+		return runFacets(fs.Arg(0), fs.Arg(1), requested, out)
 	}
 	if len(selected) == 0 {
 		selected = counters[:2]
@@ -80,6 +96,23 @@ func run(args []string, out io.Writer) error {
 		return fmt.Errorf("%s: %w", fs.Arg(1), err)
 	}
 	text, err := compare(before, after, selected)
+	if err != nil {
+		return err
+	}
+	_, err = io.WriteString(out, text)
+	return err
+}
+
+func runFacets(before, after string, selected []string, out io.Writer) error {
+	a, err := loadDocument(before)
+	if err != nil {
+		return fmt.Errorf("%s: %w", before, err)
+	}
+	b, err := loadDocument(after)
+	if err != nil {
+		return fmt.Errorf("%s: %w", after, err)
+	}
+	text, err := compareFacets(a, b, selected)
 	if err != nil {
 		return err
 	}
