@@ -86,6 +86,28 @@ the same label apart. It skips branches that remain ambiguous.
 A shared node shows the same counters on each path, so summing them would
 double-count its work.
 
+With `--facets`, the example compares relational steps, scalar expressions,
+query advice and counters separately, and keeps going when the plan structures
+differ. Two runs can report the same `Create Batch` step and batch count while
+its child scan read a different number of rows.
+
+```sh
+go run ./examples/compare --facets --counter rows --counter scanned_rows before.json after.json
+```
+
+This mode reads the original JSON in either protobuf field spelling, because
+the installed Spanner package may not define newer fields such as
+`queryAdvice`. It lists fields and enum values it does not recognize. It
+accepts JSON only, not YAML.
+
+Without `--counter` it compares every reported operator and `queryStats`
+counter, including timings but not `query_text`. With `--facets`, `--counter`
+accepts the exact name of any reported counter, such as `rows_scanned` or
+`Number of Batches`, and says so if neither input reports it. Values must match
+in JSON type and spelling, so `"1"` and `1` differ, and a missing counter
+differs from `"0"`. Operator counters are compared only when the relational
+steps match. Counters of siblings that look the same are skipped.
+
 ## Browser and WASM embedding
 
 For browser-facing renderers, use `github.com/apstndb/spannerplan/plantree/reference`
